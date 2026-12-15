@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fotos para el sayborg</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:16px; font-family:-apple-system,system-ui,sans-serif; background:#15101a; color:#f5eaf3; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  p.s { margin:0 0 14px; color:#b9a6b6; font-size:14px; }
+  button { font:inherit; font-weight:600; padding:12px 16px; border-radius:12px; border:0; background:#ff5fa8; color:#25101b; width:100%; margin:6px 0; }
+  button.sec { background:#3a2c3d; color:#f5eaf3; }
+  button:disabled { opacity:.4; }
+  .box { background:#221a27; border-radius:14px; padding:12px; margin:12px 0; }
+  canvas { width:100%; aspect-ratio:320/170; background:#000; border-radius:8px; touch-action:none; display:block; }
+  label { font-size:13px; color:#b9a6b6; display:block; margin-top:8px; }
+  input[type=range] { width:100%; }
+  #log { font-size:13px; color:#d9c8d6; min-height:20px; white-space:pre-wrap; }
+  progress { width:100%; height:10px; }
+  .row { display:flex; gap:8px; } .row button { flex:1; }
+  #warn { background:#5a2a2a; padding:10px; border-radius:10px; font-size:13px; display:none; margin-bottom:10px; }
+</style>
+</head>
+<body>
+<h1>Fotos para el sayborg</h1>
+<p class="s">Se ven en pantalla completa (320×170). Arrastra la foto para encuadrar.<br><b>Antes de enviar:</b> en el clip mantén GPIO14 + BOOT juntos 1.5 s (verás RECIBIENDO; queda abierto 2 min).</p>
+<div id="warn">Este navegador no tiene Web Bluetooth. En iPhone abre esta página en la app <b>Bluefy</b>; en Mac/Android usa Chrome.</div>
+
+<div class="box">
+  <button id="btnConn">1. Conectar con el clip</button>
+  <div id="status" class="s" style="margin:6px 0 0">Sin conexión</div>
+</div>
+
+<div class="box">
+  <button id="btnPick" class="sec">2. Elegir foto</button>
+  <input id="file" type="file" accept="image/*" hidden>
+  <canvas id="cv" width="320" height="170"></canvas>
+  <label>Zoom <input id="zoom" type="range" min="1" max="4" step="0.01" value="1"></label>
+  <div class="row"><button id="btnFit" class="sec">Ajustar (sin recorte)</button><button id="btnFill" class="sec">Llenar pantalla</button></div>
+  <button id="btnSend" disabled>3. Enviar al clip</button>
+  <progress id="prog" value="0" max="100" hidden></progress>
+</div>
+
+<div class="box">
+  <div id="log">Listo.</div>
+  <div class="row"><button id="btnList" class="sec" disabled>Ver fotos guardadas</button></div>
+  <div class="row"><button id="btnDelLast" class="sec" disabled>Borrar la última</button><button id="btnDelAll" class="sec" disabled>Borrar todas</button></div>
+</div>
+
+<script>
+const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+const CTRL_UUID    = 'beb5483e-36e1-4688-b7f5-ea07361b26a9';
+const DATA_UUID    = 'beb5483e-36e1-4688-b7f5-ea07361b26aa';
+const W = 320, H = 170, IMG_BYTES = W * H * 2, CHUNK = 176;
+
+const $ = id => document.getElementById(id);
+const log = t => { $('log').textContent = t; };
+if (!navigator.bluetooth) $('warn').style.display = 'block';
+
+let device, ctrl, data, lastCount = 0;
+let img = null, scale = 1, minScale = 1, ox = 0, oy = 0;
+const cv = $('cv'), cx = cv.getContext('2d');
+
+/* ---------- CRC32 (igual que en el clip) ---------- */
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) {
+    c ^= bytes[i];
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1));
+  }
+  return (~c) >>> 0;
+}
+
+/* ---------- Imagen / encuadre ---------- */
+function clampPos() {
+  const w = img.width * scale, h = img.height * scale;
+  ox = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, ox));
+  oy = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, oy));
+}
+function draw() {
+  cx.fillStyle = '#000'; cx.fillRect(0, 0, W, H);
+  if (!img) return;
+  clampPos();
+  cx.drawImage(img, ox, oy, img.width * scale, img.height * scale);
+}
+function setScale(s, cxp = W / 2, cyp = H / 2) {
+  const old = scale;
+  scale = s;
+  ox = cxp - (cxp - ox) * (scale / old);
+  oy = cyp - (cyp - oy) * (scale / old);
+  draw();
+}
+function fill() { scale = Math.max(W / img.width, H / img.height); ox = (W - img.width * scale) / 2; oy = (H - img.height * scale) / 2; syncZoom(); draw(); }
+function fit()  { scale = Math.min(W / img.width, H / img.height);  ox = (W - img.width * scale) / 2; oy = (H - img.height * scale) / 2; syncZoom(); draw(); }
+function syncZoom() { $('zoom').value = Math.min(4, Math.max(1, scale / minScale)); }
+
+$('btnPick').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    img = await createImageBitmap(f, { imageOrientation: 'from-image' });
+  } catch (_) {
+    img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(f); });
+  }
+  minScale = Math.max(W / img.width, H / img.height);
+  fill();
+  $('btnSend').disabled = !ctrl;
+  log('Foto cargada. Encuádrala y envía.');
+};
+$('zoom').oninput = e => { if (img) setScale(minScale * parseFloat(e.target.value)); };
+$('btnFill').onclick = () => img && fill();
+$('btnFit').onclick = () => img && fit();
+
+let drag = null;
+cv.addEventListener('pointerdown', e => { if (!img) return; cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, ox, oy }; });
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const k = W / cv.getBoundingClientRect().width;
+  ox = drag.ox + (e.clientX - drag.x) * k; oy = drag.oy + (e.clientY - drag.y) * k; draw();
+});
+cv.addEventListener('pointerup', () => drag = null);
+cv.addEventListener('pointercancel', () => drag = null);
+
+/* ---------- RGB565 ---------- */
+function toRGB565() {
+  const px = cx.getImageData(0, 0, W, H).data;
+  const out = new Uint8Array(IMG_BYTES);
+  for (let i = 0, o = 0; i < px.length; i += 4, o += 2) {
+    const v = ((px[i] & 0xF8) << 8) | ((px[i + 1] & 0xFC) << 3) | (px[i + 2] >> 3);
+    out[o] = v & 0xFF; out[o + 1] = v >> 8;
+  }
+  return out;
+}
+
+/* ---------- Bluetooth ---------- */
+let waiter = null;
+function onNotify(ev) {
+  const t = new TextDecoder().decode(ev.target.value);
+  if (t.startsWith('L:') || t.startsWith('OK:')) {
+    const p = t.replace(/^(L|OK):/, '').split(',');
+    lastCount = parseInt(p[0]);
+    $('status').textContent = `Conectado · ${lastCount} fotos subidas · ${Math.round(p[1] / 1024 * 10) / 10} MB libres`;
+    $('btnDelLast').disabled = $('btnDelAll').disabled = lastCount === 0;
+  }
+  if (t === 'ERR:locked') log('El clip está bloqueado: mantén los DOS botones (GPIO14 + BOOT) juntos 1.5 s hasta ver RECIBIENDO, y vuelve a intentar.');
+  if (waiter) { const w = waiter; waiter = null; w(t); }
+}
+function waitReply(ms = 8000) {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => { waiter = null; rej(new Error('El clip no respondió')); }, ms);
+    waiter = r => { clearTimeout(t); res(r); };
+  });
+}
+async function ctrlSend(bytes, wait = true) {
+  const p = wait ? waitReply() : null;
+  await ctrl.writeValueWithResponse(new Uint8Array(bytes));
+  return p;
+}
+
+$('btnConn').onclick = async () => {
+  try {
+    log('Buscando… (elige "chalangalan")');
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ name: 'chalangalan' }],
+      optionalServices: [SERVICE_UUID]
+    });
+    device.addEventListener('gattserverdisconnected', () => {
+      ctrl = data = null; $('status').textContent = 'Desconectado';
+      ['btnSend', 'btnList', 'btnDelLast', 'btnDelAll'].forEach(i => $(i).disabled = true);
+      $('btnConn').textContent = '1. Conectar con el clip';
+    });
+    const server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(SERVICE_UUID);
+    ctrl = await svc.getCharacteristic(CTRL_UUID);
+    data = await svc.getCharacteristic(DATA_UUID);
+    await ctrl.startNotifications();
+    ctrl.addEventListener('characteristicvaluechanged', onNotify);
+    $('btnConn').textContent = 'Conectado ✓';
+    $('btnList').disabled = false; $('btnSend').disabled = !img;
+    log('Conectado.');
+    await ctrlSend([5]);
+  } catch (e) { log('No se pudo conectar: ' + e.message); }
+};
+
+$('btnList').onclick = async () => { try { await ctrlSend([5]); log('Actualizado.'); } catch (e) { log(e.message); } };
+$('btnDelLast').onclick = async () => { try { await ctrlSend([3, lastCount - 1]); log('Borrada la última.'); } catch (e) { log(e.message); } };
+$('btnDelAll').onclick = async () => { if (!confirm('¿Borrar todas las fotos subidas?')) return; try { await ctrlSend([4]); log('Borradas todas.'); } catch (e) { log(e.message); } };
+
+async function sendOnce(bytes) {
+  const ready = await ctrlSend([1]);
+  if (ready === 'ERR:locked') throw new Error('el clip está bloqueado. Mantén GPIO14 + BOOT juntos 1.5 s (verás RECIBIENDO) y reintenta.');
+  if (ready !== 'READY') throw new Error('Clip: ' + ready);
+  $('prog').hidden = false; $('prog').value = 0;
+  for (let off = 0; off < bytes.length; off += CHUNK) {
+    const part = bytes.subarray(off, Math.min(off + CHUNK, bytes.length));
+    const pkt = new Uint8Array(4 + part.length);
+    pkt[0] = off & 255; pkt[1] = (off >> 8) & 255; pkt[2] = (off >> 16) & 255; pkt[3] = (off >> 24) & 255;
+    pkt.set(part, 4);
+    await data.writeValueWithResponse(pkt);
+    if ((off / CHUNK) % 20 === 0) $('prog').value = (off / bytes.length) * 100;
+  }
+  $('prog').value = 100;
+  const c = crc32(bytes);
+  return ctrlSend([2, c & 255, (c >> 8) & 255, (c >> 16) & 255, (c >>> 24) & 255]);
+}
+
+$('btnSend').onclick = async () => {
+  if (!ctrl || !img) return;
+  $('btnSend').disabled = true;
+  try {
+    const bytes = toRGB565();
+    let r;
+    for (let tries = 1; tries <= 3; tries++) {
+      log(tries === 1 ? 'Enviando… (unos segundos)' : `Reintentando (${tries}/3)…`);
+      r = await sendOnce(bytes);
+      if (r.startsWith('OK:')) break;
+    }
+    log(r.startsWith('OK:') ? '¡Listo! Ya está en el clip (botón BOOT para cambiar de foto).' : 'Falló: ' + r);
+  } catch (e) { log('Error: ' + e.message); }
+  $('btnSend').disabled = !ctrl;
+  setTimeout(() => $('prog').hidden = true, 1500);
+};
+</script>
+</body>
+</html>
