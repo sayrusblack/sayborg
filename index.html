@@ -20,13 +20,48 @@
   #log { font-size:13px; color:#d9c8d6; min-height:20px; white-space:pre-wrap; }
   progress { width:100%; height:10px; }
   .row { display:flex; gap:8px; } .row button { flex:1; }
+  details { background:#221a27; border-radius:14px; padding:12px; margin:12px 0; }
+  summary { font-weight:600; cursor:pointer; }
+  details h3 { font-size:13px; color:#ff8cc4; margin:12px 0 4px; text-transform:uppercase; letter-spacing:.04em; }
+  details ul { margin:0; padding-left:18px; font-size:14px; line-height:1.55; }
+  kbd { background:#3a2c3d; border-radius:6px; padding:1px 6px; font-size:12px; }
   #warn { background:#5a2a2a; padding:10px; border-radius:10px; font-size:13px; display:none; margin-bottom:10px; }
 </style>
 </head>
 <body>
 <h1>Fotos para el sayborg</h1>
-<p class="s">Se ven en pantalla completa (320×170). Arrastra la foto para encuadrar.<br><b>Antes de enviar:</b> en el clip mantén GPIO14 + BOOT juntos 1.5 s (verás RECIBIENDO; queda abierto 2 min).</p>
+<p class="s">Se ven en pantalla completa (320×170). Arrastra la foto para encuadrar.<br><b>Antes de enviar una foto:</b> en el sayborg mantén los dos botones juntos 1.5 s (verás RECIBIENDO; queda abierto 2 min). Las frases no necesitan esto.</p>
 <div id="warn">Este navegador no tiene Web Bluetooth. En iPhone abre esta página en la app <b>Bluefy</b>; en Mac/Android usa Chrome.</div>
+
+<details>
+  <summary>Instrucciones del sayborg</summary>
+  <h3>Botones</h3>
+  <ul>
+    <li><kbd>Botón derecho</kbd> toque: siguiente frase (si ves una foto, vuelves a las frases)</li>
+    <li><kbd>Botón derecho</kbd> mantener 3 s: modo fiesta (otra vez 3 s para salir)</li>
+    <li><kbd>Botón izquierdo</kbd> toque: modo fotos / siguiente foto</li>
+    <li><kbd>Botón izquierdo</kbd> mantener 3 s: apagar</li>
+    <li>Los <kbd>dos botones</kbd> juntos 1.5 s: abrir Bluetooth (2 min)</li>
+    <li>Botón <kbd>RST</kbd> (el chiquito junto al USB): reiniciar</li>
+  </ul>
+  <h3>Mandar una foto</h3>
+  <ul>
+    <li>1. En el clip, abre el Bluetooth (los dos botones juntos hasta ver RECIBIENDO)</li>
+    <li>2. Aquí: Conectar con el clip, elige tu sayborg (el código sale en la pantalla del clip al abrir el Bluetooth)</li>
+    <li>3. Elegir foto, encuádrala y Enviar al clip (10–20 s)</li>
+    <li>4. Cámbiala en el clip con el botón izquierdo.</li>
+  </ul>
+  <h3>Mandar una frase</h3>
+  <ul>
+    <li>Escribe la frase en LightBlue, sin abrir el Bluetooth del clip (máx. 5 guardadas)</li>
+  </ul>
+  <h3>Ojo</h3>
+  <ul>
+    <li>Si no pasa nada al enviar, el Bluetooth del clip se cerró: ábrelo otra vez</li>
+    <li>iPhone: abre esta página en la app Bluefy, no en Safari</li>
+    <li>Las 2 fotos de fábrica no se pueden borrar por Bluetooth</li>
+  </ul>
+</details>
 
 <div class="box">
   <button id="btnConn">1. Conectar con el clip</button>
@@ -144,7 +179,7 @@ function onNotify(ev) {
     $('status').textContent = `Conectado · ${lastCount} fotos subidas · ${Math.round(p[1] / 1024 * 10) / 10} MB libres`;
     $('btnDelLast').disabled = $('btnDelAll').disabled = lastCount === 0;
   }
-  if (t === 'ERR:locked') log('El clip está bloqueado: mantén los DOS botones (GPIO14 + BOOT) juntos 1.5 s hasta ver RECIBIENDO, y vuelve a intentar.');
+  if (t === 'ERR:locked') log('El clip está bloqueado: mantén los DOS botones juntos 1.5 s hasta ver RECIBIENDO, y vuelve a intentar.');
   if (waiter) { const w = waiter; waiter = null; w(t); }
 }
 function waitReply(ms = 8000) {
@@ -161,9 +196,9 @@ async function ctrlSend(bytes, wait = true) {
 
 $('btnConn').onclick = async () => {
   try {
-    log('Buscando… (elige "chalangalan")');
+    log('Buscando… (elige tu sayborg)');
     device = await navigator.bluetooth.requestDevice({
-      filters: [{ name: 'chalangalan' }],
+      filters: [{ namePrefix: 'sayborg' }],
       optionalServices: [SERVICE_UUID]
     });
     device.addEventListener('gattserverdisconnected', () => {
@@ -190,7 +225,7 @@ $('btnDelAll').onclick = async () => { if (!confirm('¿Borrar todas las fotos su
 
 async function sendOnce(bytes) {
   const ready = await ctrlSend([1]);
-  if (ready === 'ERR:locked') throw new Error('el clip está bloqueado. Mantén GPIO14 + BOOT juntos 1.5 s (verás RECIBIENDO) y reintenta.');
+  if (ready === 'ERR:locked') throw new Error('el clip está bloqueado. Mantén los dos botones juntos 1.5 s (verás RECIBIENDO) y reintenta.');
   if (ready !== 'READY') throw new Error('Clip: ' + ready);
   $('prog').hidden = false; $('prog').value = 0;
   for (let off = 0; off < bytes.length; off += CHUNK) {
@@ -217,7 +252,7 @@ $('btnSend').onclick = async () => {
       r = await sendOnce(bytes);
       if (r.startsWith('OK:')) break;
     }
-    log(r.startsWith('OK:') ? '¡Listo! Ya está en el clip (botón BOOT para cambiar de foto).' : 'Falló: ' + r);
+    log(r.startsWith('OK:') ? '¡Listo! Ya está en el clip (botón izquierdo para cambiar de foto).' : 'Falló: ' + r);
   } catch (e) { log('Error: ' + e.message); }
   $('btnSend').disabled = !ctrl;
   setTimeout(() => $('prog').hidden = true, 1500);
