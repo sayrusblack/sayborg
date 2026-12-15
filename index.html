@@ -37,10 +37,10 @@
   <summary>Instrucciones del sayborg</summary>
   <h3>Botones</h3>
   <ul>
-    <li><kbd>Botón derecho</kbd> toque: siguiente frase (si ves una foto, vuelves a las frases)</li>
-    <li><kbd>Botón derecho</kbd> mantener 3 s: modo fiesta (otra vez 3 s para salir)</li>
-    <li><kbd>Botón izquierdo</kbd> toque: modo fotos / siguiente foto</li>
-    <li><kbd>Botón izquierdo</kbd> mantener 3 s: apagar</li>
+    <li><kbd>Botón izquierdo</kbd> toque: siguiente frase (si ves una foto, vuelves a las frases)</li>
+    <li><kbd>Botón izquierdo</kbd> mantener 3 s: modo fiesta (otra vez 3 s para salir)</li>
+    <li><kbd>Botón derecho</kbd> toque: modo fotos / siguiente foto</li>
+    <li><kbd>Botón derecho</kbd> mantener 3 s: apagar</li>
     <li>Los <kbd>dos botones</kbd> juntos 1.5 s: abrir Bluetooth (2 min)</li>
     <li>Botón <kbd>RST</kbd> (el chiquito junto al USB): reiniciar</li>
   </ul>
@@ -49,7 +49,7 @@
     <li>1. En el clip, abre el Bluetooth (los dos botones juntos hasta ver RECIBIENDO)</li>
     <li>2. Aquí: Conectar con el clip, elige tu sayborg (el código sale en la pantalla del clip al abrir el Bluetooth)</li>
     <li>3. Elegir foto, encuádrala y Enviar al clip (10–20 s)</li>
-    <li>4. Cámbiala en el clip con el botón izquierdo.</li>
+    <li>4. Cámbiala en el clip con el botón derecho.</li>
   </ul>
   <h3>Mandar una frase</h3>
   <ul>
@@ -252,7 +252,7 @@ $('btnSend').onclick = async () => {
       r = await sendOnce(bytes);
       if (r.startsWith('OK:')) break;
     }
-    log(r.startsWith('OK:') ? '¡Listo! Ya está en el clip (botón izquierdo para cambiar de foto).' : 'Falló: ' + r);
+    log(r.startsWith('OK:') ? '¡Listo! Ya está en el clip (botón derecho para cambiar de foto).' : 'Falló: ' + r);
   } catch (e) { log('Error: ' + e.message); }
   $('btnSend').disabled = !ctrl;
   setTimeout(() => $('prog').hidden = true, 1500);
