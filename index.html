@@ -42,6 +42,7 @@
     <li><kbd>Botón derecho</kbd> toque: modo fotos / siguiente foto</li>
     <li><kbd>Botón derecho</kbd> mantener 3 s: apagar</li>
     <li>Los <kbd>dos botones</kbd> juntos 1.5 s: abrir Bluetooth (2 min)</li>
+    <li>Colores: sección "Colores del clip" en esta página (sin abrir el Bluetooth)</li>
     <li>Botón <kbd>RST</kbd> (el chiquito junto al USB): reiniciar</li>
   </ul>
   <h3>Mandar una foto</h3>
@@ -79,6 +80,16 @@
 </div>
 
 <div class="box">
+  <b>Colores del clip</b>
+  <div class="row" style="margin-top:8px">
+    <label style="flex:1">Fondo <input id="cBg" type="color" value="#f984ca" style="width:100%;height:42px"></label>
+    <label style="flex:1">Letras <input id="cTx" type="color" value="#000000" style="width:100%;height:42px"></label>
+  </div>
+  <div class="row" id="presets"></div>
+  <button id="btnColor" disabled>Aplicar colores</button>
+</div>
+
+<div class="box">
   <div id="log">Listo.</div>
   <div class="row"><button id="btnList" class="sec" disabled>Ver fotos guardadas</button></div>
   <div class="row"><button id="btnDelLast" class="sec" disabled>Borrar la última</button><button id="btnDelAll" class="sec" disabled>Borrar todas</button></div>
@@ -88,13 +99,14 @@
 const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
 const CTRL_UUID    = 'beb5483e-36e1-4688-b7f5-ea07361b26a9';
 const DATA_UUID    = 'beb5483e-36e1-4688-b7f5-ea07361b26aa';
+const COLOR_UUID   = 'beb5483e-36e1-4688-b7f5-ea07361b26ab';
 const W = 320, H = 170, IMG_BYTES = W * H * 2, CHUNK = 176;
 
 const $ = id => document.getElementById(id);
 const log = t => { $('log').textContent = t; };
 if (!navigator.bluetooth) $('warn').style.display = 'block';
 
-let device, ctrl, data, lastCount = 0;
+let device, ctrl, data, colorCh, lastCount = 0;
 let img = null, scale = 1, minScale = 1, ox = 0, oy = 0;
 const cv = $('cv'), cx = cv.getContext('2d');
 
@@ -202,7 +214,7 @@ $('btnConn').onclick = async () => {
       optionalServices: [SERVICE_UUID]
     });
     device.addEventListener('gattserverdisconnected', () => {
-      ctrl = data = null; $('status').textContent = 'Desconectado';
+      ctrl = data = colorCh = null; $('btnColor').disabled = true; $('status').textContent = 'Desconectado';
       ['btnSend', 'btnList', 'btnDelLast', 'btnDelAll'].forEach(i => $(i).disabled = true);
       $('btnConn').textContent = '1. Conectar con el clip';
     });
@@ -210,6 +222,7 @@ $('btnConn').onclick = async () => {
     const svc = await server.getPrimaryService(SERVICE_UUID);
     ctrl = await svc.getCharacteristic(CTRL_UUID);
     data = await svc.getCharacteristic(DATA_UUID);
+    try { colorCh = await svc.getCharacteristic(COLOR_UUID); $('btnColor').disabled = false; } catch (_) { colorCh = null; }
     await ctrl.startNotifications();
     ctrl.addEventListener('characteristicvaluechanged', onNotify);
     $('btnConn').textContent = 'Conectado ✓';
@@ -256,6 +269,25 @@ $('btnSend').onclick = async () => {
   } catch (e) { log('Error: ' + e.message); }
   $('btnSend').disabled = !ctrl;
   setTimeout(() => $('prog').hidden = true, 1500);
+};
+/* ---------- Colores ---------- */
+const PRESETS = [
+  ['Rosa', '#f984ca', '#000000'], ['Rojo', '#d21f3c', '#f984ca'],
+  ['Neón', '#090614', '#00f0ff'], ['Limón', '#b6f500', '#000000']
+];
+PRESETS.forEach(([n, b, t]) => {
+  const el = document.createElement('button'); el.className = 'sec'; el.textContent = n;
+  el.style.cssText = 'background:' + b + ';color:' + t + ';';
+  el.onclick = () => { $('cBg').value = b; $('cTx').value = t; };
+  $('presets').appendChild(el);
+});
+const hex2 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+$('btnColor').onclick = async () => {
+  if (!colorCh) return;
+  try {
+    await colorCh.writeValueWithResponse(new Uint8Array([...hex2($('cBg').value), ...hex2($('cTx').value)]));
+    log('Colores aplicados.');
+  } catch (e) { log('Error: ' + e.message); }
 };
 </script>
 </body>
