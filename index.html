@@ -38,11 +38,12 @@
   <h3>Botones</h3>
   <ul>
     <li><kbd>Botón izquierdo</kbd> toque: siguiente frase (si ves una foto, vuelves a las frases)</li>
-    <li><kbd>Botón izquierdo</kbd> mantener 3 s: modo fiesta (otra vez 3 s para salir)</li>
+    <li><kbd>Botón izquierdo</kbd> mantener 2 a 6 s y soltar: modo fiesta (igual para salir)</li>
+    <li><kbd>Botón izquierdo</kbd> mantener 6 s: animación del caracol; seguir hasta 9 s: juego</li>
     <li><kbd>Botón derecho</kbd> toque: modo fotos / siguiente foto</li>
     <li><kbd>Botón derecho</kbd> mantener 3 s: apagar</li>
     <li>Los <kbd>dos botones</kbd> juntos 1.5 s: abrir Bluetooth (2 min)</li>
-    <li>Colores: sección "Colores del clip" en esta página (sin abrir el Bluetooth)</li>
+    <li>Colores y brillo: secciones en esta página (sin abrir el Bluetooth)</li>
     <li>Botón <kbd>RST</kbd> (el chiquito junto al USB): reiniciar</li>
   </ul>
   <h3>Mandar una foto</h3>
@@ -89,6 +90,15 @@
 </div>
 
 <div class="box">
+  <b>Brillo de la pantalla</b>
+  <div style="margin:10px 0">
+    <input id="bri" type="range" min="10" max="255" value="110" style="width:100%">
+    <div id="briTxt" style="font-size:13px;opacity:.8">Más bajo = más horas de batería</div>
+  </div>
+  <button id="btnBri" disabled>Aplicar brillo</button>
+</div>
+
+<div class="box">
   <div id="log">Listo.</div>
   <div class="row"><button id="btnList" class="sec" disabled>Ver fotos guardadas</button></div>
   <div class="row"><button id="btnDelLast" class="sec" disabled>Borrar la última</button><button id="btnDelAll" class="sec" disabled>Borrar todas</button></div>
@@ -99,13 +109,14 @@ const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
 const CTRL_UUID    = 'beb5483e-36e1-4688-b7f5-ea07361b26a9';
 const DATA_UUID    = 'beb5483e-36e1-4688-b7f5-ea07361b26aa';
 const COLOR_UUID   = 'beb5483e-36e1-4688-b7f5-ea07361b26ab';
+const BRIGHT_UUID  = 'beb5483e-36e1-4688-b7f5-ea07361b26ac';
 const W = 320, H = 170, IMG_BYTES = W * H * 2, CHUNK = 176;
 
 const $ = id => document.getElementById(id);
 const log = t => { $('log').textContent = t; };
 if (!navigator.bluetooth) $('warn').style.display = 'block';
 
-let device, ctrl, data, colorCh, lastCount = 0;
+let device, ctrl, data, colorCh, briCh, lastCount = 0;
 let img = null, scale = 1, minScale = 1, ox = 0, oy = 0;
 const cv = $('cv'), cx = cv.getContext('2d');
 
@@ -212,7 +223,7 @@ async function conectar(todos) {
       ? { acceptAllDevices: true, optionalServices: [SERVICE_UUID] }
       : { filters: [{ services: [SERVICE_UUID] }, { namePrefix: 'sayborg' }], optionalServices: [SERVICE_UUID] });
     device.addEventListener('gattserverdisconnected', () => {
-      ctrl = data = colorCh = null; $('btnColor').disabled = true; $('status').textContent = 'Desconectado';
+      ctrl = data = colorCh = briCh = null; $('btnColor').disabled = true; $('btnBri').disabled = true; $('status').textContent = 'Desconectado';
       ['btnSend', 'btnList', 'btnDelLast', 'btnDelAll'].forEach(i => $(i).disabled = true);
       $('btnConn').textContent = '1. Conectar con el clip';
     });
@@ -221,6 +232,7 @@ async function conectar(todos) {
     ctrl = await svc.getCharacteristic(CTRL_UUID);
     data = await svc.getCharacteristic(DATA_UUID);
     try { colorCh = await svc.getCharacteristic(COLOR_UUID); $('btnColor').disabled = false; } catch (_) { colorCh = null; }
+    try { briCh = await svc.getCharacteristic(BRIGHT_UUID); $('btnBri').disabled = false; } catch (_) { briCh = null; }
     await ctrl.startNotifications();
     ctrl.addEventListener('characteristicvaluechanged', onNotify);
     $('btnConn').textContent = 'Conectado ✓';
@@ -336,6 +348,14 @@ $('btnColor').onclick = async () => {
   try {
     await colorCh.writeValueWithResponse(new Uint8Array([...hex2(col.bg), ...hex2(col.tx)]));
     log('Colores aplicados.');
+  } catch (e) { log('Error: ' + e.message); }
+};
+$('bri').oninput = () => { $('briTxt').textContent = 'Brillo: ' + Math.round($('bri').value / 255 * 100) + '%'; };
+$('btnBri').onclick = async () => {
+  if (!briCh) return;
+  try {
+    await briCh.writeValueWithResponse(new Uint8Array([parseInt($('bri').value, 10)]));
+    log('Brillo aplicado.');
   } catch (e) { log('Error: ' + e.message); }
 };
 </script>
