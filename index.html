@@ -25,12 +25,19 @@
   details h3 { font-size:13px; color:#ff8cc4; margin:12px 0 4px; text-transform:uppercase; letter-spacing:.04em; }
   details ul { margin:0; padding-left:18px; font-size:14px; line-height:1.55; }
   kbd { background:#3a2c3d; border-radius:6px; padding:1px 6px; font-size:12px; }
+  input[type=text] { box-sizing:border-box; }
+  .hue2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0 10px; }
+  .side { background:#2a2030; border-radius:10px; padding:10px; }
+  .side label { margin-top:10px; }
+  .side input[type=range] { -webkit-appearance:none; appearance:none; height:16px; border-radius:8px; outline:none; }
+  .side input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:24px; height:24px; border-radius:50%; background:#fff; border:3px solid #15101a; box-shadow:0 0 0 1px #888; }
+  .side input[type=range]::-moz-range-thumb { width:20px; height:20px; border-radius:50%; background:#fff; border:3px solid #15101a; }
   #warn { background:#5a2a2a; padding:10px; border-radius:10px; font-size:13px; display:none; margin-bottom:10px; }
 </style>
 </head>
 <body>
 <h1>Fotos para el sayborg</h1>
-<p class="s">Se ven en pantalla completa (320×170). Arrastra la foto para encuadrar.<br><b>Antes de enviar una foto:</b> en el sayborg mantén los dos botones juntos 1.5 s (verás RECIBIENDO; queda abierto 2 min). Las frases no necesitan esto.</p>
+<p class="s">Frases, colores y fotos de tu sayborg.</p>
 <div id="warn">Este navegador no tiene Web Bluetooth. En iPhone abre esta página en la app <b>Bluefy</b>; en Mac/Android usa Chrome.</div>
 
 <details>
@@ -56,7 +63,7 @@
   </ul>
   <h3>Mandar una frase</h3>
   <ul>
-    <li>Escribe la frase en LightBlue, sin abrir el Bluetooth del clip (máx. 5 guardadas)</li>
+    <li>Frases: se envían desde esta página en la sección "Frases del clip", sin abrir el Bluetooth del clip (máx. 5 guardadas)</li>
   </ul>
   <h3>Ojo</h3>
   <ul>
@@ -67,33 +74,45 @@
 </details>
 
 <div class="box">
-  <button id="btnConn">1. Conectar con el clip</button>
+  <button id="btnConn">Conectar con el clip</button>
   <button id="btnAll" class="sec" style="font-size:13px;padding:8px">¿No aparece? Ver todos los dispositivos</button>
   <div id="status" class="s" style="margin:6px 0 0">Sin conexión</div>
+  <div id="log">Listo.</div>
 </div>
 
 <div class="box">
-  <button id="btnPick" class="sec">2. Elegir foto</button>
-  <input id="file" type="file" accept="image/*" hidden>
-  <canvas id="cv" width="320" height="170"></canvas>
-  <label>Zoom <input id="zoom" type="range" min="1" max="4" step="0.01" value="1"></label>
-  <div class="row"><button id="btnFit" class="sec">Ajustar (sin recorte)</button><button id="btnFill" class="sec">Llenar pantalla</button></div>
-  <button id="btnSend" disabled>3. Enviar al clip</button>
-  <progress id="prog" value="0" max="100" hidden></progress>
+  <b>Frases del clip</b>
+  <div style="margin:8px 0;font-size:13px;opacity:.85">Escribe una frase (máx. 60 letras). Se guardan hasta 5 y la más nueva sale primero. Sin acentos ni ñ, la pantalla no los dibuja bien. No hace falta abrir el Bluetooth del clip.</div>
+  <input id="phrase" type="text" maxlength="60" placeholder="Escribe tu frase" style="width:100%;padding:10px;font-size:16px">
+  <div id="phraseCount" style="font-size:12px;opacity:.7;margin:4px 0 8px">0 / 60</div>
+  <button id="btnPhrase" disabled>Enviar frase</button>
 </div>
 
 <div class="box">
   <b>Colores del clip</b>
   <div id="prev" style="margin:10px 0;border-radius:10px;height:70px;display:flex;align-items:center;padding:0 14px;font:700 26px ui-monospace,monospace;overflow:hidden;white-space:nowrap">hola sayborg ♥ hola sayborg</div>
-  <div id="pk"></div>
+  <div style="font-size:13px;opacity:.8;margin-bottom:4px">Combinaciones listas</div>
   <div class="row" id="presets" style="flex-wrap:wrap"></div>
+  <div style="font-size:13px;opacity:.8;margin:12px 0 4px">O arma la tuya</div>
+  <div class="hue2">
+    <div class="side">
+      <b>Fondo</b>
+      <label>Tono <input id="bgH" type="range" min="0" max="360"></label>
+      <label>Luz <input id="bgL" type="range" min="0" max="100"></label>
+    </div>
+    <div class="side">
+      <b>Letras</b>
+      <label>Tono <input id="txH" type="range" min="0" max="360"></label>
+      <label>Luz <input id="txL" type="range" min="0" max="100"></label>
+    </div>
+  </div>
   <button id="btnColor" disabled>Aplicar colores</button>
 </div>
 
 <div class="box">
   <b>Brillo de la pantalla</b>
   <div style="margin:10px 0">
-    <input id="bri" type="range" min="10" max="255" value="110" style="width:100%">
+    <input id="bri" type="range" min="10" max="255" value="110">
     <div id="briTxt" style="font-size:13px;opacity:.8">Más bajo = más horas de batería</div>
   </div>
   <button id="btnBri" disabled>Aplicar brillo</button>
@@ -107,13 +126,22 @@
 </div>
 
 <div class="box">
-  <div id="log">Listo.</div>
-  <div class="row"><button id="btnList" class="sec" disabled>Ver fotos guardadas</button></div>
+  <b>Fotos del clip</b>
+  <div style="margin:8px 0;font-size:13px;opacity:.85">Se ven en pantalla completa (320×170). <b>Antes de enviar una foto:</b> en el sayborg mantén los dos botones juntos 1.5 s (verás RECIBIENDO; queda abierto 2 min).</div>
+  <button id="btnPick" class="sec">Elegir foto</button>
+  <input id="file" type="file" accept="image/*" hidden>
+  <canvas id="cv" width="320" height="170"></canvas>
+  <label>Zoom <input id="zoom" type="range" min="1" max="4" step="0.01" value="1"></label>
+  <div class="row"><button id="btnFit" class="sec">Ajustar (sin recorte)</button><button id="btnFill" class="sec">Llenar pantalla</button></div>
+  <button id="btnSend" disabled>Enviar foto al clip</button>
+  <progress id="prog" value="0" max="100" hidden></progress>
+  <button id="btnList" class="sec" disabled>Ver fotos guardadas</button>
   <div class="row"><button id="btnDelLast" class="sec" disabled>Borrar la última</button><button id="btnDelAll" class="sec" disabled>Borrar todas</button></div>
 </div>
 
 <script>
 const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+const PHRASE_UUID  = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
 const CTRL_UUID    = 'beb5483e-36e1-4688-b7f5-ea07361b26a9';
 const DATA_UUID    = 'beb5483e-36e1-4688-b7f5-ea07361b26aa';
 const COLOR_UUID   = 'beb5483e-36e1-4688-b7f5-ea07361b26ab';
@@ -125,7 +153,7 @@ const $ = id => document.getElementById(id);
 const log = t => { $('log').textContent = t; };
 if (!navigator.bluetooth) $('warn').style.display = 'block';
 
-let device, ctrl, data, colorCh, briCh, helloCh, lastCount = 0;
+let device, ctrl, data, colorCh, briCh, helloCh, phraseCh, lastCount = 0;
 let img = null, scale = 1, minScale = 1, ox = 0, oy = 0;
 const cv = $('cv'), cx = cv.getContext('2d');
 
@@ -232,15 +260,16 @@ async function conectar(todos) {
       ? { acceptAllDevices: true, optionalServices: [SERVICE_UUID] }
       : { filters: [{ services: [SERVICE_UUID] }, { namePrefix: 'sayborg' }], optionalServices: [SERVICE_UUID] });
     device.addEventListener('gattserverdisconnected', () => {
-      ctrl = data = colorCh = briCh = helloCh = null; $('btnColor').disabled = true; $('btnBri').disabled = true; $('btnHello').disabled = true; $('hello').disabled = true; $('status').textContent = 'Desconectado';
+      ctrl = data = colorCh = briCh = helloCh = phraseCh = null; $('btnPhrase').disabled = true; $('btnColor').disabled = true; $('btnBri').disabled = true; $('btnHello').disabled = true; $('hello').disabled = true; $('status').textContent = 'Desconectado';
       ['btnSend', 'btnList', 'btnDelLast', 'btnDelAll'].forEach(i => $(i).disabled = true);
-      $('btnConn').textContent = '1. Conectar con el clip';
+      $('btnConn').textContent = 'Conectar con el clip';
     });
     const server = await device.gatt.connect();
     const svc = await server.getPrimaryService(SERVICE_UUID);
     ctrl = await svc.getCharacteristic(CTRL_UUID);
     data = await svc.getCharacteristic(DATA_UUID);
     try { colorCh = await svc.getCharacteristic(COLOR_UUID); $('btnColor').disabled = false; } catch (_) { colorCh = null; }
+    try { phraseCh = await svc.getCharacteristic(PHRASE_UUID); $('btnPhrase').disabled = false; } catch (_) { phraseCh = null; }
     try { briCh = await svc.getCharacteristic(BRIGHT_UUID); $('btnBri').disabled = false; } catch (_) { briCh = null; }
     try {
       helloCh = await svc.getCharacteristic(HELLO_UUID);
@@ -320,42 +349,29 @@ function hex2hsl(hex) {
   return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
 }
 const col = { bg: '#f984ca', tx: '#000000' };
-const ui = {};
+const st = { bg: [0, 0, 0], tx: [0, 0, 0] };
+const ui = { bg: { h: $('bgH'), l: $('bgL') }, tx: { h: $('txH'), l: $('txL') } };
+function setHex(k, hex) { col[k] = hex; st[k] = hex2hsl(hex); }
 function paint() {
   $('prev').style.background = col.bg; $('prev').style.color = col.tx;
   for (const k of ['bg', 'tx']) {
-    const [h, s, l] = hex2hsl(col[k]);
-    ui[k].h.value = h; ui[k].s.value = s; ui[k].l.value = l; ui[k].c.value = col[k];
-    ui[k].s.style.background = `linear-gradient(90deg, ${hsl2hex(h, 0, l)}, ${hsl2hex(h, 100, l)})`;
+    const [h, s, l] = st[k];
+    ui[k].h.value = h; ui[k].l.value = l;
     ui[k].h.style.background = 'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)';
-    ui[k].l.style.background = `linear-gradient(90deg,#000,${hsl2hex(h, s, 50)},#fff)`;
+    ui[k].l.style.background = `linear-gradient(90deg,#000,${hsl2hex(h, s < 15 ? 100 : s, 50)},#fff)`;
   }
 }
-function slider(label, max) {
-  const w = document.createElement('label'); w.textContent = label;
-  const i = document.createElement('input'); i.type = 'range'; i.min = 0; i.max = max; w.appendChild(i);
-  return [w, i];
-}
-for (const [k, name] of [['bg', 'Fondo'], ['tx', 'Letras']]) {
-  const box = document.createElement('div'); box.style.cssText = 'margin:10px 0';
-  const head = document.createElement('div'); head.className = 'row'; head.style.alignItems = 'center';
-  const t1 = document.createElement('b'); t1.textContent = name; t1.style.flex = '1';
-  const c = document.createElement('input'); c.type = 'color'; c.style.cssText = 'width:60px;height:34px';
-  head.append(t1, c); box.appendChild(head);
-  const [wh, h] = slider('Tono', 360), [ws, s] = slider('Intensidad', 100), [wl, l] = slider('Luz', 100);
-  box.append(wh, ws, wl); $('pk').appendChild(box);
-  ui[k] = { h, s, l, c };
-  const fromSliders = () => { col[k] = hsl2hex(+h.value, +s.value, +l.value); paint(); };
-  [h, s, l].forEach(x => x.oninput = fromSliders);
-  c.oninput = () => { col[k] = c.value; paint(); };
+for (const k of ['bg', 'tx']) {
+  ui[k].h.oninput = () => { st[k][0] = +ui[k].h.value; if (st[k][1] < 15) st[k][1] = 100; col[k] = hsl2hex(...st[k]); paint(); };
+  ui[k].l.oninput = () => { st[k][2] = +ui[k].l.value; col[k] = hsl2hex(...st[k]); paint(); };
 }
 PRESETS.forEach(([n, b, t]) => {
   const el = document.createElement('button'); el.className = 'sec'; el.textContent = n;
   el.style.cssText = 'background:' + b + ';color:' + t + ';flex:1 1 30%;font-size:13px;padding:8px';
-  el.onclick = () => { col.bg = b; col.tx = t; paint(); };
+  el.onclick = () => { setHex('bg', b); setHex('tx', t); paint(); };
   $('presets').appendChild(el);
 });
-paint();
+setHex('bg', '#f984ca'); setHex('tx', '#000000'); paint();
 const hex2 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 $('btnColor').onclick = async () => {
   if (!colorCh) return;
@@ -377,6 +393,17 @@ $('btnHello').onclick = async () => {
   try {
     await helloCh.writeValueWithResponse(new Uint8Array([$('hello').checked ? 1 : 0]));
     log($('hello').checked ? 'Saludo activado.' : 'Saludo desactivado.');
+  } catch (e) { log('Error: ' + e.message); }
+};
+$('phrase').oninput = () => { $('phraseCount').textContent = $('phrase').value.length + ' / 60'; };
+$('btnPhrase').onclick = async () => {
+  const t = $('phrase').value.trim();
+  if (!phraseCh) return;
+  if (!t) { log('Escribe una frase primero.'); return; }
+  try {
+    await phraseCh.writeValueWithResponse(new TextEncoder().encode(t));
+    log('Frase enviada: ' + t);
+    $('phrase').value = ''; $('phraseCount').textContent = '0 / 60';
   } catch (e) { log('Error: ' + e.message); }
 };
 </script>
