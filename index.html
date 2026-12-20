@@ -26,8 +26,6 @@
   details ul { margin:0; padding-left:18px; font-size:14px; line-height:1.55; }
   kbd { background:#3a2c3d; border-radius:6px; padding:1px 6px; font-size:12px; }
   input[type=text] { box-sizing:border-box; }
-  .syms { display:flex; flex-wrap:wrap; gap:6px; }
-  .syms button { width:auto; flex:0 0 calc(16.66% - 5px); padding:8px 0; margin:0; font-size:22px; background:#3a2c3d; color:#ffd0ea; }
   .hue2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0 10px; }
   .side { background:#2a2030; border-radius:10px; padding:10px; }
   .side label { margin-top:10px; }
@@ -84,12 +82,9 @@
 
 <div class="box">
   <b>Frases del clip</b>
-  <div style="margin:8px 0;font-size:13px;opacity:.85">Escribe una frase (máx. 60 letras). Se guardan hasta 5 y la más nueva sale primero. Los acentos y la ñ se quitan solos. No hace falta abrir el Bluetooth del clip.</div>
+  <div style="margin:8px 0;font-size:13px;opacity:.85">Escribe una frase (máx. 60 letras). Se guardan hasta 5 y la más nueva sale primero. Sin acentos ni ñ (se quitan solos), la pantalla no los dibuja bien. No hace falta abrir el Bluetooth del clip.</div>
   <input id="phrase" type="text" maxlength="60" placeholder="Escribe tu frase" style="width:100%;padding:10px;font-size:16px">
   <div id="phraseCount" style="font-size:12px;opacity:.7;margin:4px 0 8px">0 / 60</div>
-  <div style="font-size:13px;opacity:.8;margin-bottom:4px">Toca para agregar un símbolo</div>
-  <div id="syms" class="syms"></div>
-  <div style="font-size:12px;opacity:.6;margin:6px 0 0">También puedes pegar otros parecidos (❤ ❀ ✾ ❅ ✪ ✯ ✶ …): el clip los dibuja con la forma más cercana.</div>
   <button id="btnPhrase" disabled>Enviar frase</button>
 </div>
 
@@ -400,30 +395,14 @@ $('btnHello').onclick = async () => {
     log($('hello').checked ? 'Saludo activado.' : 'Saludo desactivado.');
   } catch (e) { log('Error: ' + e.message); }
 };
-const SYMS = ['♥','♡','★','☆','✦','✧','✿','❀','❄','♠','♣','♢'];
-const SYM_MAP = {};
-SYMS.forEach((c, i) => SYM_MAP[c] = i);
-[['❤❥❣', 0], ['✪✫✬✭✮✯✰', 2], ['✩', 3], ['✴✵✶✷✸✹', 4], ['❁✾❃❊❋', 6], ['❅❆', 8], ['♤', 9], ['♧', 10]]
-  .forEach(([chars, id]) => [...chars].forEach(c => SYM_MAP[c] = id));
 function encodePhrase(text) {
   const out = [];
   for (const ch of text.normalize('NFC')) {
-    if (ch in SYM_MAP) { out.push(0x80 + SYM_MAP[ch]); continue; }
     const base = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     for (const b of base) { const k = b.charCodeAt(0); if (k >= 32 && k < 127) out.push(k); }
   }
   return new Uint8Array(out.slice(0, 60));
 }
-SYMS.forEach(c => {
-  const b = document.createElement('button'); b.textContent = c; b.type = 'button';
-  b.onclick = () => {
-    const el = $('phrase'), a = el.selectionStart ?? el.value.length, z = el.selectionEnd ?? a;
-    if (el.value.length - (z - a) + 1 > 60) return;
-    el.value = el.value.slice(0, a) + c + el.value.slice(z);
-    el.focus(); el.setSelectionRange(a + 1, a + 1); el.oninput();
-  };
-  $('syms').appendChild(b);
-});
 $('phrase').oninput = () => { $('phraseCount').textContent = $('phrase').value.length + ' / 60'; };
 $('btnPhrase').onclick = async () => {
   const t = $('phrase').value.trim();
